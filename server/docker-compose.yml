@@ -1,0 +1,21 @@
+version: '3.9'
+services:
+  db:
+    image: postgres:16
+    container_name: studentdb
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: viswa
+      POSTGRES_DB: studentdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - studentdb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  studentdb_data:
