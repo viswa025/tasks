@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Students</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 2rem; }
+    form, table { max-width: 900px; }
+    input, button { padding: 8px 10px; margin: 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+    tr:nth-child(even) { background: #f9f9f9; }
+    .row-actions button { margin-right: 6px; }
+    .muted { color: #777; }
+  </style>
+</head>
+<body>
+  <h1>Student Manager</h1>
+
+  <form id="student-form">
+    <input id="name" placeholder="Full name" required minlength="2" />
+    <input id="email" type="email" placeholder="Email" required />
+    <input id="course" placeholder="Course (optional)" />
+    <button type="submit">Add Student</button>
+    <span id="status" class="muted"></span>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Course</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <script>
+    const api = (path = '') => `/api/students${path}`;
+
+    async function load() {
+      const res = await fetch(api());
+      const students = await res.json();
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = '';
+      for (const s of students) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${s.id}</td>
+          <td><input value="${s.name}" data-id="${s.id}" data-field="name" /></td>
+          <td><input value="${s.email}" data-id="${s.id}" data-field="email" /></td>
+          <td><input value="${s.course ?? ''}" data-id="${s.id}" data-field="course" /></td>
+          <td class="row-actions">
+            <button data-action="save" data-id="${s.id}">Save</button>
+            <button data-action="delete" data-id="${s.id}">Delete</button>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function addStudent(evt) {
+      evt.preventDefault();
+      const status = document.getElementById('status');
+      status.textContent = 'Saving...';
+      const body = {
+        name: document.getElementById('name').value,
+        email: document.getElementById('email').value,
+        course: document.getElementById('course').value || undefined,
+      };
+      const res = await fetch(api(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.ok) {
+        status.textContent = 'Failed to add student';
+        return;
+      }
+      status.textContent = 'Added';
+      document.getElementById('student-form').reset();
+      await load();
+    }
+
+    async function onTableClick(evt) {
+      const btn = evt.target.closest('button');
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      if (btn.dataset.action === 'delete') {
+        await fetch(api(`/${id}`), { method: 'DELETE' });
+        await load();
+      }
+      if (btn.dataset.action === 'save') {
+        const rowInputs = [...document.querySelectorAll(`input[data-id='${id}']`)];
+        const body = Object.fromEntries(rowInputs.map(i => [i.dataset.field, i.value]));
+        await fetch(api(`/${id}`), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        await load();
+      }
+    }
+
+    document.getElementById('student-form').addEventListener('submit', addStudent);
+    document.getElementById('tbody').addEventListener('click', onTableClick);
+
+    load();
+  </script>
+</body>
+</html>
